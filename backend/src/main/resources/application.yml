@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: foodshare-backend
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/foodshare?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata}
+    username: ${DB_USERNAME:foodshare}
+    password: ${DB_PASSWORD:foodshare_secret}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Kolkata
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  cache:
+    type: ${CACHE_TYPE:none}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+foodshare:
+  jwt:
+    secret: ${JWT_SECRET:foodshare-dev-secret-key-change-in-production-at-least-64-chars-long-2026}
+    access-token-expiration-ms: ${JWT_ACCESS_MS:900000}
+    refresh-token-expiration-ms: ${JWT_REFRESH_MS:604800000}
+    cookie-secure: ${COOKIE_SECURE:false}
+  timezone: Asia/Kolkata
+  google-maps:
+    api-key: ${GOOGLE_MAPS_API_KEY:}
+  firebase:
+    enabled: ${FIREBASE_ENABLED:false}
+    credentials-path: ${FIREBASE_CREDENTIALS_PATH:}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.foodshare: INFO
+    org.springframework.security: INFO
