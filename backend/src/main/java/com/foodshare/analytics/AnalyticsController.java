@@ -49,4 +49,19 @@ public class AnalyticsController {
             @AuthenticationPrincipal CustomUserDetails user) {
         return ResponseEntity.ok(analyticsService.getOrganisationAnalytics(user.getUserId()));
     }
+
+    @GetMapping("/surplus-weekly")
+    @PreAuthorize("hasAnyRole('CANTEEN_MANAGER', 'SUPER_ADMIN')")
+    public ResponseEntity<AnalyticsService.WeeklySurplusReportDto> weeklySurplusReport(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @RequestParam(required = false) Long collegeId,
+            @RequestParam(defaultValue = "7") int days) {
+        boolean isCanteenManager = user.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_CANTEEN_MANAGER".equals(a.getAuthority()));
+        if (isCanteenManager) {
+            return ResponseEntity.ok(analyticsService.getCanteenWeeklySurplusReport(user.getUserId(), days));
+        }
+        Long cid = collegeId != null ? collegeId : user.getCollegeId();
+        return ResponseEntity.ok(analyticsService.getWeeklySurplusReport(cid, days));
+    }
 }

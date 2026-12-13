@@ -167,4 +167,136 @@ public class AnalyticsService {
                 "totalPortionsReceived", portionsReceived
         );
     }
+
+    public record DailySurplusPoint(
+            LocalDate date,
+            int recordedSurplus,
+            int publishedPortions,
+            int donatedPortions,
+            int availablePortions
+    ) {}
+
+    public record CategorySurplusPoint(
+            String category,
+            int batches,
+            int totalPortions,
+            int donatedPortions,
+            int availablePortions
+    ) {}
+
+    public record SurplusBatchItem(
+            Long id,
+            LocalDate date,
+            String foodName,
+            String foodCategory,
+            int totalPortions,
+            int availablePortions,
+            int donatedPortions,
+            String status,
+            boolean safetyVerified,
+            String responsibleStaff
+    ) {}
+
+    public record WeeklySurplusReportDto(
+            LocalDate startDate,
+            LocalDate endDate,
+            int totalSurplusPortions,
+            int donatedPortions,
+            int availablePortions,
+            int expiredPortions,
+            int batchCount,
+            double redistributionRatePct,
+            List<DailySurplusPoint> dailyBreakdown,
+            List<CategorySurplusPoint> categoryBreakdown,
+            List<SurplusBatchItem> batches
+    ) {}
+
+    @Transactional(readOnly = true)
+    public WeeklySurplusReportDto getCanteenWeeklySurplusReport(Long userId, int days) {
+        Canteen canteen = canteenService.resolveAssignedCanteen(userId);
+        return getWeeklySurplusReport(canteen.getCollegeId(), days);
+    }
+
+    @Transactional(readOnly = true)
+    public WeeklySurplusReportDto getWeeklySurplusReport(Long collegeId, int days) {
+        int windowDays = Math.max(1, Math.min(days, 90));
+        LocalDate end = timeProvider.today();
+        LocalDate start = end.minusDays(windowDays - 1L);
+
+        List<FoodConsumption> cons = consumptionRepository.findByCollegeIdAndMealDateBetween(collegeId, start, end);
+        List<SurplusFood> windowSurpluses = surplusRepository.findByCollegeIdOrderByCreatedAtDesc(collegeId).stream()
+                .filter(s -> {
+                    LocalDate d = s.getCreatedAt().atZone(TimeProvider.IST_ZONE).toLocalDate();
+                    return !d.isBefore(start) && !d.isAfter(end);
+                })
+                .toList();
+
+        int totalSurplusPortions = windowSurpluses.stream().mapToInt(SurplusFood::getTotalPortions).sum();
+        int donatedPortions = windowSurpluses.stream()
+                .mapToInt(s -> Math.max(0, s.getTotalPortions() - s.getAvailablePortions()))
+                .sum();
+        int availablePortions = windowSurpluses.stream()
+                .filter(s -> "AVAILABLE".equals(s.getStatus()) || "PARTIALLY_ALLOCATED".equals(s.getStatus()))
+                .mapToInt(SurplusFood::getAvailablePortions)
+                .sum();
+        int expiredPortions = windowSurpluses.stream()
+                .filter(s -> "EXPIRED".equals(s.getStatus()) || "REJECTED_SAFETY".equals(s.getStatus()))
+                .mapToInt(SurplusFood::getAvailablePortions)
+                .sum();
+        double redistributionRatePct = totalSurplusPortions > 0
+                ? Math.round((donatedPortions * 1000.0) / totalSurplusPortions) / 10.0
+                : 0.0;
+
+        List<DailySurplusPoint> dailyBreakdown = new ArrayList<>();
+        for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            LocalDate cur = d;
+            int recorded = cons.stream()
+                    .filter(c -> c.getMealDate().equals(cur))
+                    .mapToInt(FoodConsumption::getMealsRemaining)
+                    .sum();
+            List<SurplusFood> dayBatches = windowSurpluses.stream()
+                    .filter(s -> s.getCreatedAt().atZone(TimeProvider.IST_ZONE).toLocalDate().equals(cur))
+                    .toList();
+            int published = dayBatches.stream().mapToInt(SurplusFood::getTotalPortions).sum();
+            int donated = dayBatches.stream()
+                    .mapToInt(s -> Math.max(0, s.getTotalPortions() - s.getAvailablePortions()))
+                    .sum();
+            int avail = dayBatches.stream().mapToInt(SurplusFood::getAvailablePortions).sum();
+            dailyBreakdown.add(new DailySurplusPoint(cur, recorded, published, donated, avail));
+        }
+
+        Map<String, List<SurplusFood>> byCat = new LinkedHashMap<>();
+        for (SurplusFood s : windowSurpluses) {
+            byCat.computeIfAbsent(s.getFoodCategory(), k -> new ArrayList<>()).add(s);
+        }
+        List<CategorySurplusPoint> categoryBreakdown = byCat.entrySet().stream()
+                .map(e -> {
+                    int tot = e.getValue().stream().mapToInt(SurplusFood::getTotalPortions).sum();
+                    int don = e.getValue().stream()
+                            .mapToInt(s -> Math.max(0, s.getTotalPortions() - s.getAvailablePortions()))
+                            .sum();
+                    int av = e.getValue().stream().mapToInt(SurplusFood::getAvailablePortions).sum();
+                    return new CategorySurplusPoint(e.getKey(), e.getValue().size(), tot, don, av);
+                })
+                .toList();
+
+        List<SurplusBatchItem> batches = windowSurpluses.stream()
+                .map(s -> new SurplusBatchItem(
+                        s.getId(),
+                        s.getCreatedAt().atZone(TimeProvider.IST_ZONE).toLocalDate(),
+                        s.getFoodName(),
+                        s.getFoodCategory(),
+                        s.getTotalPortions(),
+                        s.getAvailablePortions(),
+                        Math.max(0, s.getTotalPortions() - s.getAvailablePortions()),
+                        s.getStatus(),
+                        s.isSafetyVerified(),
+                        s.getResponsibleStaff()))
+                .toList();
+
+        return new WeeklySurplusReportDto(
+                start, end, totalSurplusPortions, donatedPortions, availablePortions,
+                expiredPortions, windowSurpluses.size(), redistributionRatePct,
+                dailyBreakdown, categoryBreakdown, batches);
+    }
 }

@@ -12,6 +12,7 @@ import {
   EmptyState, ErrorBanner, LoadingSkeleton, Modal, StatCard, StatusBadge, SuccessBanner,
 } from '../../components/ui';
 import { NotificationsPanel } from '../notifications/NotificationsPanel';
+import { WeeklySurplusReport } from '../../components/WeeklySurplusReport';
 
 const NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -565,21 +566,24 @@ export const CanteenPortal: React.FC = () => {
             )}
 
             {tab === 'analytics' && analytics && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="mb-4 text-lg font-bold text-slate-900">7-Day Preparation vs Consumption</h3>
-                <div className="h-72 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.dailyTrend}>
-                      <XAxis dataKey="date" />
-                      <YAxis />
-                      <Tooltip />
-                      <Legend />
-                      <Bar dataKey="actualPreparedQty" name="Prepared" fill="#16a34a" />
-                      <Bar dataKey="mealsServed" name="Served" fill="#0ea5e9" />
-                      <Bar dataKey="mealsRemaining" name="Remaining" fill="#f59e0b" />
-                    </BarChart>
-                  </ResponsiveContainer>
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                  <h3 className="mb-4 text-lg font-bold text-slate-900">7-Day Preparation vs Consumption</h3>
+                  <div className="h-72 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={analytics.dailyTrend}>
+                        <XAxis dataKey="date" />
+                        <YAxis />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="actualPreparedQty" name="Prepared" fill="#16a34a" />
+                        <Bar dataKey="mealsServed" name="Served" fill="#0ea5e9" />
+                        <Bar dataKey="mealsRemaining" name="Remaining" fill="#f59e0b" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
+                <WeeklySurplusReport days={7} />
               </div>
             )}
 

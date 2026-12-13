@@ -12,6 +12,7 @@ import {
   ErrorBanner, LoadingSkeleton, StatCard, StatusBadge, SuccessBanner,
 } from '../../components/ui';
 import { NotificationsPanel } from '../notifications/NotificationsPanel';
+import { WeeklySurplusReport } from '../../components/WeeklySurplusReport';
 
 const NAV: NavItem[] = [
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -349,6 +350,7 @@ export const AdminPortal: React.FC = () => {
                     </ResponsiveContainer>
                   </div>
                 </div>
+                <WeeklySurplusReport days={7} />
               </div>
             )}
 
